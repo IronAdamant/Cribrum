@@ -1,0 +1,21 @@
+# Project name. `publish` stays false: this repo is private and is not
+# released to crates.io or npm.
+[package]
+name = "cribrum"
+version = "0.0.1"
+edition = "2021"
+rust-version = "1.83"
+license = "MIT"
+publish = false
+description = "Broker a Claude Code session's context and write a keep/drop record."
+readme = "README.md"
+autobins = false
+default-run = "cribrum"
+
+[dependencies]
+
+[dev-dependencies]
+
+[[bin]]
+name = "cribrum"
+path = "src/main.rs"

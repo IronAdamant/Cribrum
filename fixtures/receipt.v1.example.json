@@ -1,0 +1,44 @@
+{
+  "schema": "cribrum.receipt.v1",
+  "session_id": "abc123",
+  "written_at": "2026-12-07T10:00:00+11:00",
+  "trigger": "auto",
+  "custom_instructions": null,
+  "transcript": {
+    "path": "/tmp/transcript.jsonl",
+    "snapshot": "store/sessions/abc123/2026-12-07T100000/transcript.jsonl"
+  },
+  "entries": [
+    {
+      "id": "e1",
+      "action": "keep",
+      "kind": "constraint",
+      "label": "Do not rewrite the auth module",
+      "original": "store/sessions/abc123/originals/e1.txt",
+      "summary": null
+    },
+    {
+      "id": "e2",
+      "action": "summarise",
+      "kind": "tool_dump",
+      "label": "cargo test output",
+      "original": "store/sessions/abc123/originals/e2.txt",
+      "summary": "3 tests failed in crate foo; see original."
+    },
+    {
+      "id": "e3",
+      "action": "drop",
+      "kind": "scan",
+      "label": "raw grep of src/",
+      "original": "store/sessions/abc123/originals/e3.txt",
+      "summary": null
+    }
+  ],
+  "survival": [
+    {
+      "id": "e1",
+      "status": "kept",
+      "pointer": "store/sessions/abc123/originals/e1.txt"
+    }
+  ]
+}
