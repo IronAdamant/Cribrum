@@ -61,10 +61,9 @@ SessionStart runs before PostCompact.
 - Do not invent Motor APIs.
 - Official Claude Code auto-compact already sits near 40% on current 1M
   models. A wrapper around `/autocompact` is not the project.
-- CI: `piston.star` (one `test` task) runs on every Gauss merge.
-  `ci/ubuntu.yml` is the GitHub Actions version, not yet active: copy it
-  to `.github/workflows/ci.yml` with a token that has the `workflow`
-  scope.
+- CI: `piston.star` (one `test` task) runs on every Gauss merge, and
+  `.github/workflows/ci.yml` runs on GitHub on every push to `main` and
+  every pull request. Both stay green.
 
 ## Done when
 

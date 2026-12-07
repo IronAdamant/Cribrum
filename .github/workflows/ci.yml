@@ -32,3 +32,6 @@ jobs:
 
       - name: Release build
         run: cargo build --release --locked
+
+      - name: Receipt check
+        run: cargo run --locked -- receipt check fixtures/receipt.v1.example.json
