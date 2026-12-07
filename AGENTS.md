@@ -9,9 +9,9 @@ points, and the acceptance test. HANDOFF.md is the current build state.
 
 - `[dependencies]`, `[dev-dependencies]` and `[build-dependencies]` stay
   empty; `tests/zero_deps.rs` checks it. Do not add a crate.
-- This repository is private and is not being announced. Do not publish
-  to crates.io, npm, the MCP Registry, or anywhere else. Do not add
-  topics, marketing copy, or a public-facing description.
+- This repository is public and open source under the MIT licence. Do
+  not publish packages to crates.io, npm, the MCP Registry, or anywhere
+  else unless the owner asks. Do not add marketing copy.
 - Docs use Australian spelling and plain ASCII: no em-dashes.
 - No TODO or FIXME markers in `src/`.
 - If anything is hashed, embed Sigillum's core rather than inventing a

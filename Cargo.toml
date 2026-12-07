@@ -1,5 +1,5 @@
-# Project name. `publish` stays false: this repo is private and is not
-# released to crates.io or npm.
+# Project name. `publish` stays false: the source is open on GitHub, but
+# the crate is not released to crates.io or npm.
 [package]
 name = "cribrum"
 version = "0.0.1"

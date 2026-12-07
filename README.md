@@ -21,8 +21,8 @@ Cribrum adds three things:
    agent's context in the first place: store them on disk, hand back a
    short summary and a pointer.
 
-Claude Code only, for now. The repo is private and is not being
-announced or published.
+Claude Code only, for now. Open source under the MIT licence; no
+packages are published to registries yet.
 
 The hook integration is not built yet. This repository is a starting
 point and a spec that a coding agent can build from. See

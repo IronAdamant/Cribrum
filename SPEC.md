@@ -251,7 +251,7 @@ anything on top of Anthropic's auto-compact.
 - Australian spelling in docs and in the receipt vocabulary
   (`summarise`, `summarised`).
 
-## 8. Open questions for the Motor call
+## 8. Open questions about Motor integration
 
 Leave these unanswered here until the owner records the answers. Do not
 guess.

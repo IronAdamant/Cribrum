@@ -5,15 +5,16 @@ current state, not a second spec.
 
 ## What this repository already is
 
-A private starting point: the spec, a std-only Rust crate, a receipt
+An open-source starting point: the spec, a std-only Rust crate, a receipt
 writer and checker, one example fixture, and CI on Ubuntu. The broker
 itself is not implemented. There is no hook binary behaviour beyond
 `cribrum receipt check`, no session store, and no Claude Code settings
 committed.
 
 The product name is Cribrum (Latin for sieve). The crate and CLI are
-`cribrum`. The GitHub repository is private and is not being announced.
-Do not publish it, add topics, or write marketing copy.
+`cribrum`. The GitHub repository is public and MIT licensed. Do not
+publish packages to registries or write marketing copy unless the owner
+asks.
 
 ## What to build
 
