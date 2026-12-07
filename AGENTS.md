@@ -42,7 +42,7 @@ cargo run --locked -- receipt check fixtures/receipt.v1.example.json
 - `src/main.rs` the `cribrum` CLI (`receipt check` only, for now).
 - `fixtures/receipt.v1.example.json` a valid receipt used in tests.
 - `ci/ubuntu.yml` the GitHub Actions workflow; copy to `.github/workflows/ci.yml` when a token with the `workflow` scope can push it.
-- `piston.star` and `.gauss/hooks.star` the same checks on Motor's Piston, run on every Gauss merge into `main`.
+- `piston.star` and `.gauss/hooks.star` one Piston task on Motor, `test` (`cargo test` and the receipt checker), required on every Gauss merge into `main`.
 
 ## Remotes
 
@@ -53,7 +53,7 @@ on the same `main`:
 1. Commit on a branch made from `gauss/main`, then push it to `gauss`.
 2. `motor gauss merge create iron_adamant/cribrum --source <branch> --target main --title "..." --json`,
    then `motor gauss merge wait iron_adamant/cribrum <merge id>`. Gauss
-   `main` takes no direct pushes; the merge runs the four checks.
+   `main` takes no direct pushes; the merge runs the `test` check.
 3. `git switch main && git pull --ff-only gauss main && git push origin main`,
    then delete the branch locally and on `gauss`.
 
