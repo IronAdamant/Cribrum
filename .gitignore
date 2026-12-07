@@ -1,2 +1,3 @@
 /target/
 /.cribrum/
+__pycache__/

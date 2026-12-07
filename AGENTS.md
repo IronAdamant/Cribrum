@@ -45,6 +45,7 @@ cargo run --locked -- receipt check fixtures/receipt.v1.example.json
 - `src/main.rs` the `cribrum` CLI: `hook`, `settings`, `receipt check`.
 - `tests/acceptance.rs` SPEC.md section 6, replayed through the binary.
 - `fixtures/receipt.v1.example.json` a valid receipt used in tests.
+- `scripts/live_acceptance.py` the live A/B run of SPEC.md section 6 with real Claude Code sessions (costs model usage; results in HANDOFF.md).
 - `.github/workflows/ci.yml` GitHub Actions on Ubuntu: fmt, clippy, test, release build, receipt check.
 - `piston.star` and `.gauss/hooks.star` one Piston task on Motor, `test` (`cargo test` and the receipt checker), required on every Gauss merge into `main`.
 
