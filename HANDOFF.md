@@ -3,47 +3,68 @@
 For the agent building Cribrum. Read SPEC.md first. This file is the
 current state, not a second spec.
 
-## What this repository already is
+## State (7 Dec 2026)
 
-An open-source starting point: the spec, a std-only Rust crate, a receipt
-writer and checker, one example fixture, and CI on Ubuntu. The broker
-itself is not implemented. There is no hook binary behaviour beyond
-`cribrum receipt check`, no session store, and no Claude Code settings
-committed.
+The three features in SPEC.md section 2 are built, plus the owner
+inbox. `cribrum hook` handles every event; `cribrum settings` prints
+the hooks block; `cribrum receipt check` validates receipts.
 
-The product name is Cribrum (Latin for sieve). The crate and CLI are
-`cribrum`. The GitHub repository is public and MIT licensed. Do not
-publish packages to registries or write marketing copy unless the owner
-asks.
+| Module | What it does |
+| --- | --- |
+| `src/hook.rs` | Dispatch by `hook_event_name`; spill, compact, re-inject, inbox. |
+| `src/spill.rs` | Shape-preserving replacement of long strings and lists. |
+| `src/transcript.rs` | Finds marked constraint and decision lines in a transcript. |
+| `src/survival.rs` | Kept / summarised / dropped against `compact_summary`. |
+| `src/store.rs` | The `.cribrum/` layout (documented in the module). |
+| `src/receipt.rs`, `src/json.rs`, `src/time.rs` | Receipt type, JSON, UTC time. |
 
-## What to build
+`tests/acceptance.rs` replays a messy session (30 failing-test logs,
+a planted constraint and a rejected approach) through the binary and
+checks: spills keep the Bash shape and the original word for word; the
+agent sees under a tenth of the log text; after a compaction whose
+summary blurs the constraint, the receipt marks it dropped with a
+pointer, and SessionStart restores it word for word, also when
+SessionStart runs before PostCompact.
 
-In this order, against SPEC.md:
+## Checked live (Claude Code 2.1.337, headless `claude -p --settings`)
 
-1. Spill large tool results in a `PostToolUse` hook: write the raw
-   output under the session store, return `updatedToolOutput` with a
-   short summary and a pointer, matching the tool's output shape.
-2. On `PreCompact`, snapshot `transcript_path` and print compact
-   instructions (under 10,000 characters) that name the constraints and
-   decisions that must survive. Do not block recovery compacts.
-3. On `PostCompact`, write a `cribrum.receipt.v1` file, including the
-   `survival` list. On `SessionStart` with matcher `compact`, re-inject
-   kept constraints and any drop pointers from that receipt.
-4. Run the acceptance test in SPEC.md section 6.
+- `updatedToolOutput` replaced a 34.9 KB Bash result; the model saw
+  572 characters, ending with the real last line.
+- Claude Code cuts Bash `stdout` at 30,000 characters before the hook
+  and keeps the full text at `persistedOutputPath`. Cribrum spills that
+  file and drops the `persisted*` fields; with them kept, Claude Code
+  showed only a 2 KB preview of the summary.
+- `/compact` works in `-p --resume`. PreCompact, PostCompact and
+  SessionStart (`compact`) all fired; the receipt passed the checker.
+- SessionStart (`compact`) fired about 40 ms before PostCompact wrote
+  the receipt, so re-injection reads `items.jsonl`, not the receipt.
+- With a `/compact` focus that said to leave out every constraint, the
+  summary still kept the `[c1]` line word for word, and the resumed
+  session answered with the exact planted value.
 
-An owner inbox at `.cribrum/inbox.md`, picked up on `UserPromptSubmit`,
-is allowed if it stays small. Do it after the three features, or skip it
-if it starts to sprawl.
+## Next
+
+1. Run SPEC.md section 6 at full scale: the same long session twice,
+   host only and with Cribrum, past the ~367K auto-compact point. For a
+   clean host-only run, disable other compaction hooks (user-level hooks
+   such as Mem-Harness re-add decisions on their own). This costs real
+   model usage; get the owner's okay first.
+2. Owner decision: whether this repository should broker itself
+   (commit `.claude/settings.json` from `cribrum settings`).
+3. Motor: the three questions in SPEC.md section 8 stay open until the
+   owner writes down the answers.
 
 ## Constraints
 
 - No crate dependencies. Rust 1.83, edition 2021.
 - If you hash anything, use Sigillum's core, not a new digest.
-- Do not invent Motor APIs. The three Motor questions in SPEC.md
-  section 8 stay open until the owner writes the answers down.
+- Do not invent Motor APIs.
 - Official Claude Code auto-compact already sits near 40% on current 1M
   models. A wrapper around `/autocompact` is not the project.
-- Keep CI small. It is specified in `ci/ubuntu.yml` and is meant to run on Ubuntu only. Copy that file to `.github/workflows/ci.yml` and push it with a GitHub token that has the `workflow` scope; the token used to create this repository did not, so the workflow is not active yet.
+- CI: `piston.star` (one `test` task) runs on every Gauss merge.
+  `ci/ubuntu.yml` is the GitHub Actions version, not yet active: copy it
+  to `.github/workflows/ci.yml` with a token that has the `workflow`
+  scope.
 
 ## Done when
 

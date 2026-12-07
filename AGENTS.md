@@ -37,9 +37,13 @@ cargo run --locked -- receipt check fixtures/receipt.v1.example.json
 
 - `SPEC.md` the product and format authority.
 - `HANDOFF.md` what is already here and what to build next.
+- `src/hook.rs` `cribrum hook`: every Claude Code hook event, by name.
+- `src/spill.rs`, `src/transcript.rs`, `src/survival.rs`, `src/store.rs`
+  spill, item finding, the survival check, and the `.cribrum/` layout.
 - `src/receipt.rs` the `cribrum.receipt.v1` types, writer, and checker.
-- `src/json.rs` a small JSON reader and writer for those receipts.
-- `src/main.rs` the `cribrum` CLI (`receipt check` only, for now).
+- `src/json.rs`, `src/time.rs` small std-only JSON and UTC helpers.
+- `src/main.rs` the `cribrum` CLI: `hook`, `settings`, `receipt check`.
+- `tests/acceptance.rs` SPEC.md section 6, replayed through the binary.
 - `fixtures/receipt.v1.example.json` a valid receipt used in tests.
 - `ci/ubuntu.yml` the GitHub Actions workflow; copy to `.github/workflows/ci.yml` when a token with the `workflow` scope can push it.
 - `piston.star` and `.gauss/hooks.star` one Piston task on Motor, `test` (`cargo test` and the receipt checker), required on every Gauss merge into `main`.
