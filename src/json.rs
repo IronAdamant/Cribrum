@@ -40,6 +40,18 @@ impl Value {
         matches!(self, Value::Null)
     }
 
+    pub fn as_f64(&self) -> Option<f64> {
+        match self {
+            Value::Number(n) => Some(*n),
+            _ => None,
+        }
+    }
+
+    /// The string at `key`, if this is an object that has one.
+    pub fn str_at(&self, key: &str) -> Option<&str> {
+        self.get(key).and_then(Value::as_str)
+    }
+
     pub fn get(&self, key: &str) -> Option<&Value> {
         self.as_object()?
             .iter()
@@ -53,6 +65,76 @@ pub fn stringify(value: &Value) -> String {
     write_value(&mut out, value, 0);
     out.push('\n');
     out
+}
+
+/// One line, no trailing newline: for JSONL records and hook stdout.
+pub fn to_line(value: &Value) -> String {
+    let mut out = String::new();
+    write_compact(&mut out, value);
+    out
+}
+
+/// Builds an object from string keys.
+pub fn obj(pairs: Vec<(&str, Value)>) -> Value {
+    Value::Object(pairs.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+}
+
+/// A string value.
+pub fn s(text: &str) -> Value {
+    Value::String(text.to_string())
+}
+
+/// A string value, or null.
+pub fn opt(text: Option<&str>) -> Value {
+    match text {
+        Some(t) => s(t),
+        None => Value::Null,
+    }
+}
+
+fn write_number(out: &mut String, n: f64) {
+    if n.fract() == 0.0 && n.is_finite() && n >= i64::MIN as f64 && n <= i64::MAX as f64 {
+        out.push_str(&format!("{}", n as i64));
+    } else {
+        out.push_str(&format!("{n}"));
+    }
+}
+
+fn write_compact(out: &mut String, value: &Value) {
+    match value {
+        Value::Null => out.push_str("null"),
+        Value::Bool(true) => out.push_str("true"),
+        Value::Bool(false) => out.push_str("false"),
+        Value::Number(n) => write_number(out, *n),
+        Value::String(s) => {
+            out.push('"');
+            out.push_str(&escape(s));
+            out.push('"');
+        }
+        Value::Array(items) => {
+            out.push('[');
+            for (i, item) in items.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                write_compact(out, item);
+            }
+            out.push(']');
+        }
+        Value::Object(pairs) => {
+            out.push('{');
+            for (i, (k, v)) in pairs.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                out.push('"');
+                out.push_str(&escape(k));
+                out.push_str("\":");
+                write_compact(out, v);
+            }
+            out.push('}');
+        }
+    }
 }
 
 pub fn escape(s: &str) -> String {
@@ -82,13 +164,7 @@ fn write_value(out: &mut String, value: &Value, level: usize) {
         Value::Null => out.push_str("null"),
         Value::Bool(true) => out.push_str("true"),
         Value::Bool(false) => out.push_str("false"),
-        Value::Number(n) => {
-            if n.fract() == 0.0 && n.is_finite() && *n >= i64::MIN as f64 && *n <= i64::MAX as f64 {
-                out.push_str(&format!("{}", *n as i64));
-            } else {
-                out.push_str(&format!("{n}"));
-            }
-        }
+        Value::Number(n) => write_number(out, *n),
         Value::String(s) => {
             out.push('"');
             out.push_str(&escape(s));
@@ -226,24 +302,28 @@ impl Parser<'_> {
                     Some('r') => out.push('\r'),
                     Some('t') => out.push('\t'),
                     Some('u') => {
-                        let mut hex = String::new();
-                        for _ in 0..4 {
-                            match self.chars.next() {
-                                Some(c) if c.is_ascii_hexdigit() => hex.push(c),
-                                _ => {
-                                    return Err(Error {
-                                        message: "invalid unicode escape".to_string(),
-                                    })
+                        let code = self.hex4()?;
+                        if (0xD800..0xDC00).contains(&code) {
+                            // A high surrogate: pair it with a following low one, or
+                            // stand in U+FFFD for a lone half, as JSON.stringify can emit.
+                            let mut ahead = self.chars.clone();
+                            if ahead.next() == Some('\\') && ahead.next() == Some('u') {
+                                self.chars.next();
+                                self.chars.next();
+                                let low = self.hex4()?;
+                                if (0xDC00..0xE000).contains(&low) {
+                                    let joined = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00);
+                                    out.push(char::from_u32(joined).unwrap_or('\u{FFFD}'));
+                                } else {
+                                    out.push('\u{FFFD}');
+                                    out.push(char::from_u32(low).unwrap_or('\u{FFFD}'));
                                 }
+                            } else {
+                                out.push('\u{FFFD}');
                             }
+                        } else {
+                            out.push(char::from_u32(code).unwrap_or('\u{FFFD}'));
                         }
-                        let code = u32::from_str_radix(&hex, 16).map_err(|_| Error {
-                            message: "invalid unicode escape".to_string(),
-                        })?;
-                        let ch = char::from_u32(code).ok_or_else(|| Error {
-                            message: "invalid unicode escape".to_string(),
-                        })?;
-                        out.push(ch);
                     }
                     _ => {
                         return Err(Error {
@@ -264,6 +344,21 @@ impl Parser<'_> {
                 }
             }
         }
+    }
+
+    fn hex4(&mut self) -> Result<u32, Error> {
+        let mut code = 0u32;
+        for _ in 0..4 {
+            match self.chars.next().and_then(|c| c.to_digit(16)) {
+                Some(d) => code = code * 16 + d,
+                None => {
+                    return Err(Error {
+                        message: "invalid unicode escape".to_string(),
+                    })
+                }
+            }
+        }
+        Ok(code)
     }
 
     fn parse_number(&mut self) -> Result<Value, Error> {
@@ -373,6 +468,17 @@ impl Parser<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn surrogates_and_compact_lines() {
+        let raw = concat!(r#"{"a":"\ud83d"#, r#"\ude00 \ud800 x","n":[1,2.5,null]}"#);
+        let v = parse(raw).unwrap();
+        assert_eq!(v.str_at("a"), Some("\u{1F600} \u{FFFD} x"));
+        assert_eq!(
+            to_line(&v),
+            "{\"a\":\"\u{1F600} \u{FFFD} x\",\"n\":[1,2.5,null]}"
+        );
+    }
 
     #[test]
     fn round_trip_object() {

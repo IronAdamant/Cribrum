@@ -21,7 +21,7 @@ impl Action {
         }
     }
 
-    fn parse(s: &str) -> Result<Self, Error> {
+    pub fn parse(s: &str) -> Result<Self, Error> {
         match s {
             "keep" => Ok(Action::Keep),
             "summarise" => Ok(Action::Summarise),
@@ -55,7 +55,7 @@ impl Kind {
         }
     }
 
-    fn parse(s: &str) -> Result<Self, Error> {
+    pub fn parse(s: &str) -> Result<Self, Error> {
         match s {
             "constraint" => Ok(Kind::Constraint),
             "decision" => Ok(Kind::Decision),
@@ -84,7 +84,7 @@ impl Trigger {
         }
     }
 
-    fn parse(s: &str) -> Result<Self, Error> {
+    pub fn parse(s: &str) -> Result<Self, Error> {
         match s {
             "manual" => Ok(Trigger::Manual),
             "auto" => Ok(Trigger::Auto),
@@ -111,7 +111,7 @@ impl SurvivalStatus {
         }
     }
 
-    fn parse(s: &str) -> Result<Self, Error> {
+    pub fn parse(s: &str) -> Result<Self, Error> {
         match s {
             "kept" => Ok(SurvivalStatus::Kept),
             "summarised" => Ok(SurvivalStatus::Summarised),

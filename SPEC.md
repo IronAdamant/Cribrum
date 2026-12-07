@@ -99,6 +99,13 @@ has already run, and telemetry may still capture the original output.
 Use this to write the raw result to disk and replace it with a short
 summary and a pointer.
 
+Observed in Claude Code 2.1.337 (not in the docs): a Bash result over
+30,000 characters reaches the hook with `stdout` already cut, plus
+`persistedOutputPath` (a file with the full text) and
+`persistedOutputSize`. The spilled original must come from that file.
+If the replacement keeps those two fields, Claude Code shows only a
+2 KB preview of it.
+
 `PostToolUse` `decision: "block"` adds a reason next to the tool result
 but Claude still sees the original output. Use `updatedToolOutput` to
 replace it.
@@ -152,6 +159,11 @@ context.
 Use that hook to re-inject, from the on-disk receipt, the kept
 constraints and decisions, and any "dropped, original at PATH" lines.
 Do not rely on earlier `additionalContext` still being present.
+
+Observed in Claude Code 2.1.337: `SessionStart` (`compact`) can fire
+before `PostCompact` has finished, so the receipt for that compaction
+may not exist yet. Re-inject from what `PreCompact` recorded, and add
+receipt statuses only when the receipt is current.
 
 `additionalContext` over 10,000 characters is written to a session file
 and Claude is given the path plus a preview of up to the first 2,000
