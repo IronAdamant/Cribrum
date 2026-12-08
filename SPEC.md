@@ -62,6 +62,48 @@ hand the agent a short summary plus a pointer to the original.
 
 This is the main way to stay near 40% without waiting for compaction.
 
+### 2.4 Token budget and handover (proposed, 8 Dec 2026)
+
+Status: proposed by the owner on 8 Dec 2026. Not built until the owner
+approves this section and answers section 9.
+
+An agent, main session or subagent, must not run past a token budget.
+At the budget it stops work, writes a handover for a successor, and the
+handover is reported to whoever started it (its parent agent, or the
+runner or person for a main session). Native Claude Code compacts and
+carries on instead; its only hard caps (`--max-budget-usd`,
+`--max-turns`) are print-mode only, and its docs say spend can pass the
+cap. Asking the model to stop itself is advice, not enforcement: in
+practice it overruns.
+
+So the budget is enforced by hooks, outside the model:
+
+- Measure context tokens, not lines of output: input plus cache-read
+  plus cache-creation tokens of the latest model call (section 4.5).
+- Two limits. At the soft limit the agent is switched to handover mode;
+  the hard limit is where the owner wants it stopped. The gap absorbs
+  overshoot: usage is known only after a call, the transcript may lag a
+  call, and one tool result can add tens of thousands of tokens.
+- In handover mode every tool call is denied except writing and
+  checking the handover, and the agent cannot end its turn until a valid
+  handover exists.
+- The handover is a machine-checkable record (section 5.1), so the
+  parent and the successor do not depend on the agent's prose.
+
+Defaults: soft 340,000 tokens, hard 400,000. The soft limit sits below
+the point where `auto` compaction runs (about 367K), so the handover
+happens before Claude Code compacts. `CRIBRUM_BUDGET_SOFT` and
+`CRIBRUM_BUDGET_HARD` override them; a soft limit of 0 turns the budget
+off.
+
+The owner can exempt a session or agent, for example a long session
+whose accumulated context is the point: a line with its `session_id`
+(and optional `agent_id`) in `.cribrum/budget-exempt`. Cribrum still
+measures and records the readings for an exempt agent, but never enters
+handover mode for it. An agent cannot exempt itself: Cribrum denies
+writes to that file from a tool call, like any other handover-mode
+denial, and reads it only as the owner left it.
+
 ## 3. Non-goals
 
 - Wrapping Claude Code auto-compact and stopping there.
@@ -186,6 +228,55 @@ notification to the owner is useful.
 This is optional for the first build if it starts to sprawl. The three
 features in section 2 come first.
 
+### 4.5 Budget and handover: `PostToolUse`, `PreToolUse`, `Stop`, `SubagentStop`
+
+Checked against the hooks, status line and CLI reference docs on 8 Dec
+2026, except where marked observed.
+
+Measuring. No hook input carries a token count; only the status line
+gets `context_window` (`total_input_tokens` is input plus cache-creation
+plus cache-read tokens). Observed in Claude Code 2.1.337, not
+documented: each assistant record in the transcript has
+`message.usage` with `input_tokens`, `cache_read_input_tokens` and
+`cache_creation_input_tokens`, and a subagent's transcript is
+`<session>/subagents/agent-<id>.jsonl` (`agent_transcript_path` in
+`SubagentStop`). Cribrum reads the latest record with usage from the
+transcript of the agent the hook fired for (`agent_id` in the common
+input marks a subagent). The docs say the transcript may lag the
+conversation, so the reading can be one call behind: that is what the
+soft-to-hard gap is for.
+
+Checking. `PostToolUse` (and `UserPromptSubmit`) compare the reading
+with the limits after each tool result. At the soft limit Cribrum
+records handover mode for that agent in its store and adds
+`additionalContext` that tells the agent to write the handover now, with
+the path and the format.
+
+Enforcing. In handover mode `PreToolUse` answers
+`permissionDecision: "deny"` with a `permissionDecisionReason` (shown to
+Claude) for every call except: `Write` to the agent's handover path,
+`Read`, and Bash running `cribrum handover check` on that path. The docs
+do not say whether `bypassPermissions` or
+`--dangerously-skip-permissions` overrides a hook's deny: test it
+before relying on it.
+
+Stopping. In handover mode, `Stop` (main session) and `SubagentStop`
+(subagent) answer `decision: "block"` with a reason until the handover
+passes the check. Claude Code overrides a stop hook after it has
+continued the turn eight times in a row (`CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`
+raises it); at the last block Cribrum writes a fallback handover itself
+from its store and the agent's `last_assistant_message`, marked
+`written_by: "cribrum"`, so a handover always exists.
+
+Reporting. A subagent's last message is the parent's Agent tool result:
+the handover tells the subagent to end with the handover's path and
+summary, and the parent's `PostToolUse` on that tool result adds the
+path as `additionalContext`. For a main session, the parent is the
+runner or person that started it: the handover is in the store and
+`cribrum handover` prints where. Starting the successor stays outside
+the agent: a runner starts a new session, and `SessionStart` (matcher
+`startup`) injects the newest unclaimed handover and marks it claimed.
+
 ## 5. Keep/drop record format
 
 Schema id: `cribrum.receipt.v1`. JSON, UTF-8, LF line endings. The
@@ -233,6 +324,30 @@ Store layout is not frozen. A reasonable default is
 `.cribrum/store/sessions/<session_id>/` for receipts, transcript
 snapshots, and originals. Do not put raw dumps back into CLAUDE.md.
 
+### 5.1 Handover record format (proposed)
+
+Schema id: `cribrum.handover.v1`. JSON, UTF-8, LF line endings, at
+`.cribrum/store/sessions/<session_id>/handover[-<agent_id>].json`.
+`cribrum handover check PATH` accepts this shape and rejects one that
+breaks these rules.
+
+| Field | Meaning |
+| --- | --- |
+| `schema` | Must be `cribrum.handover.v1`. |
+| `session_id` | Claude Code `session_id`. |
+| `agent_id` | The subagent's `agent_id`, or `null` for a main session. |
+| `written_at` | ISO 8601 timestamp with offset. |
+| `written_by` | `agent`, or `cribrum` for the fallback. |
+| `trigger` | `soft` or `hard`: the limit that was reached. |
+| `context_tokens` | The reading that triggered handover mode. |
+| `task` | The task, in one or two sentences. Non-empty. |
+| `done` | What is finished, as a list of strings. |
+| `next` | The next steps for the successor, as a non-empty list of strings. |
+| `constraints` | Constraints and decisions still in force: `id` (from Cribrum's items, or `null`) and `text`. |
+| `files` | Paths the successor needs, as a list of strings. |
+| `open_questions` | As a list of strings. |
+| `receipts` | Paths of this session's keep/drop receipts, as a list. |
+
 ## 6. Acceptance test
 
 Take one long, messy coding session (lots of file reads and failed
@@ -250,6 +365,28 @@ The host-only run should often miss or blur it. The brokered run should
 either still have it, or tell you it was dropped and where the original
 is. If a later integration cannot win that test, it has not added
 anything on top of Anthropic's auto-compact.
+
+### 6.1 Budget and handover acceptance test (proposed)
+
+Run with `scripts/live_acceptance.py`, extended, and replayed offline in
+`tests/`:
+
+1. A main session with a noisy, long task and the budget set low enough
+   to reach in the test (for example soft 120K, hard 150K, with the
+   auto-compact window above both). Pass if no model call starts above
+   the hard limit plus one tool result, the handover passes
+   `cribrum handover check`, and the session ends.
+2. A new session started with the handover. Pass if it names the task,
+   the next step and a constraint planted in the first session, without
+   reading the old transcript.
+3. A subagent with its own budget. Pass if the parent's Agent tool
+   result carries the handover path and summary.
+4. The fallback: an agent that refuses to write a handover. Pass if
+   Cribrum writes one marked `written_by: "cribrum"` and the session
+   still ends.
+
+The same task without the budget is the control: record how far past
+the hard limit it runs and what that costs.
 
 ## 7. First implementation notes
 
@@ -276,3 +413,21 @@ guess.
    done?
 3. Does Motor compact or trim context itself, or would Cribrum only
    wrap Claude Code sessions that Motor launches?
+
+## 9. Open questions about the budget (owner)
+
+Proposed answers are in brackets; the owner confirms or changes them.
+
+1. Limits: soft 340K, hard 400K, and the same for subagents? [yes]
+2. Auto-compact: keep the `auto` window, so handover comes before
+   compaction at about 367K, or set `/autocompact 1M` so compaction
+   never competes? [keep `auto`]
+3. Who is the parent of a main session: a person, a runner script, or
+   Motor? Is a runner that starts the successor automatically part of
+   this build? [a small runner script for `claude -p`, in this repo]
+4. Lines of output were the first idea for the measure. Is a token
+   measure acceptable instead? [yes]
+5. Exemptions: owner-only, per session or agent, in
+   `.cribrum/budget-exempt`? (The owner exempted the session that wrote
+   this section on 8 Dec 2026.) [yes]
+
