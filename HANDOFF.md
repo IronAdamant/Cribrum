@@ -78,6 +78,9 @@ in each arm, so treat the numbers as indicative):
 
 ## Next
 
+0. Proposed (8 Dec 2026): a token budget with handover, SPEC.md
+   sections 2.4, 4.5, 5.1, 6.1 and 9. Do not build it until the owner
+   approves those sections and answers section 9.
 1. A longer run (past the ~367K default compaction point on a 1M
    model) is the remaining test of recall; at 40% of a 150K window no
    arm lost anything.
